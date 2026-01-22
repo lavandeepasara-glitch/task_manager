@@ -1,8 +1,18 @@
+import enum
 from sqlalchemy import Column, Integer, String, ForeignKey, Enum, DateTime, Boolean
 from sqlalchemy.orm import relationship, declarative_base
-from datetime import datetime
+from datetime import datetime, timezone
 
 Base = declarative_base()
+
+# 1. Definition of the Enum class 
+class TaskStatus(str, enum.Enum):
+    CREATED = "CREATED"
+    ASSIGNED = "ASSIGNED"
+    ACCEPTED = "ACCEPTED"
+    REJECTED = "REJECTED"
+    IN_PROGRESS = "IN_PROGRESS"
+    COMPLETED = "COMPLETED"
 
 class User(Base):
     __tablename__ = "users"
@@ -14,7 +24,7 @@ class User(Base):
 
     # Relationships
     tasks_created = relationship("Task", back_populates="manager", foreign_keys="Task.manager_id")
-    tasks_assigned = relationship("Task", back_populates="employee", foreign_keys="Task.employee_id")
+    tasks_assigned = relationship("Task", back_populates="employee", foreign_keys="Task.assigned_to")
 
 class Task(Base):
     __tablename__ = "tasks"
@@ -22,13 +32,18 @@ class Task(Base):
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String(100), nullable=False)
     description = Column(String(500))
-    status = Column(String(20), default="Pending") # Pending, In Progress, Completed
-    
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    status = Column(
+        Enum(TaskStatus), 
+        default=TaskStatus.CREATED, 
+        nullable=False
+    )
+
     manager_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    employee_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    assigned_to = Column(Integer, ForeignKey("users.id"), nullable=True)
 
     manager = relationship("User", back_populates="tasks_created", foreign_keys=[manager_id])
-    employee = relationship("User", back_populates="tasks_assigned", foreign_keys=[employee_id])
+    employee = relationship("User", back_populates="tasks_assigned", foreign_keys=[assigned_to])
 
 class Notification(Base):
     __tablename__ = "notifications"
